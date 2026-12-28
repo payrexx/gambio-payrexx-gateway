@@ -21,6 +21,7 @@ use Payrexx\Payrexx;
 use Payrexx\Models\Request\SignatureCheck;
 use Payrexx\Models\Request\Transaction;
 use Payrexx\Models\Response\Gateway;
+use Payrexx\Models\Response\Transaction as TransactionResponse;
 use Payrexx\PayrexxException;
 
 /**
@@ -116,6 +117,68 @@ class PayrexxApiService
     }
 
     /**
+     * Check whether the gateway has a payment that is paid or still in progress
+     *
+     * @param integer $gatewayId Gateway id
+     *
+     * @return bool true as well if the gateway could not be loaded
+     */
+    public function hasActivePayment(int $gatewayId): bool
+    {
+        $payrexx = $this->getInterface($this->instance, $this->apiKey, $this->platform);
+        $gateway = new \Payrexx\Models\Request\Gateway();
+        $gateway->setId($gatewayId);
+
+        try {
+            $response = $payrexx->getOne($gateway);
+        } catch (PayrexxException $e) {
+            return true;
+        }
+
+        $endedStatuses = [
+            TransactionResponse::CANCELLED,
+            TransactionResponse::DECLINED,
+            TransactionResponse::ERROR,
+            TransactionResponse::EXPIRED,
+        ];
+        foreach ($response->getInvoices() ?? [] as $invoice) {
+            foreach ($invoice['transactions'] ?? [] as $transaction) {
+                if (!in_array($transaction['status'] ?? '', $endedStatuses, true)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Get the token that binds a cancel link to its order
+     *
+     * @param integer $orderId Order id
+     *
+     * @return string
+     */
+    public function getCancelToken(int $orderId): string
+    {
+        return hash_hmac('sha256', 'cancel|' . $orderId, (string)$this->apiKey);
+    }
+
+    /**
+     * Check the token of a cancel link
+     *
+     * @param integer $orderId Order id
+     * @param mixed   $token   Token of the request
+     *
+     * @return bool
+     */
+    public function isValidCancelToken(int $orderId, $token): bool
+    {
+        return !empty($this->apiKey)
+            && is_string($token)
+            && hash_equals($this->getCancelToken($orderId), $token);
+    }
+
+    /**
      * Create Gateway
      * 
      * @throws PayrexxException
@@ -133,8 +196,10 @@ class PayrexxApiService
 
         // Redirect URL
         $successUrl = xtc_href_link(FILENAME_CHECKOUT_PROCESS, 'payrexx_success=1', 'SSL');
-        $failedUrl = xtc_href_link("shop.php", 'do=PayrexxCancel&payrexx_failed=1&id=' . $orderId, 'SSL');
-        $cancelUrl = xtc_href_link("shop.php", 'do=PayrexxCancel&payrexx_cancel=1&id=' . $orderId, 'SSL');
+        $orderParams = '&id=' . $orderId . '&token=' . $this->getCancelToken((int)$orderId);
+        // The last argument keeps "&" as it is, the links are called as a redirect and not only from HTML
+        $failedUrl = xtc_href_link('shop.php', 'do=PayrexxCancel&payrexx_failed=1' . $orderParams, 'SSL', true, true, false, false);
+        $cancelUrl = xtc_href_link('shop.php', 'do=PayrexxCancel&payrexx_cancel=1' . $orderParams, 'SSL', true, true, false, false);
 
         $gateway = new \Payrexx\Models\Request\Gateway();
         $gateway->setAmount((int)(string)$totalAmount);

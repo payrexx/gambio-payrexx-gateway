@@ -15,7 +15,9 @@
  */
 declare(strict_types=1);
 
+use Payrexx\PayrexxPaymentGateway\Classes\Repository\OrderRepository;
 use Payrexx\PayrexxPaymentGateway\Classes\Service\OrderService;
+use Payrexx\PayrexxPaymentGateway\Classes\Service\PayrexxApiService;
 use Payrexx\Models\Response\Transaction;
 
 /**
@@ -72,7 +74,9 @@ class PayrexxCancelController extends HttpViewController
         try {
             if (isset($_GET['id'])) {
                 $id = (int) $_GET['id'];
-                $this->orderService->handleTransactionStatus($id, Transaction::CANCELLED);
+                if ($this->_isCancelAllowed($id, $_GET['token'] ?? null)) {
+                    $this->orderService->handleTransactionStatus($id, Transaction::CANCELLED);
+                }
             }
         } catch (Exception $e) {}
         // Error messages.
@@ -82,5 +86,25 @@ class PayrexxCancelController extends HttpViewController
         $_SESSION['gm_error_message'] = urlencode($errorMessage);
         xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
         exit();
+    }
+
+    /**
+     * The link must belong to the order, and the order must not have a payment that is paid or in progress
+     *
+     * @param int   $orderId Order id
+     * @param mixed $token   Token of the cancel link
+     *
+     * @return bool
+     */
+    private function _isCancelAllowed(int $orderId, $token): bool
+    {
+        $payrexxApiService = new PayrexxApiService();
+        if (!$payrexxApiService->isValidCancelToken($orderId, $token)) {
+            return false;
+        }
+        $orderRepository = new OrderRepository();
+        $gatewayId = $orderRepository->getGatewayId($orderId);
+
+        return $gatewayId > 0 && !$payrexxApiService->hasActivePayment($gatewayId);
     }
 }

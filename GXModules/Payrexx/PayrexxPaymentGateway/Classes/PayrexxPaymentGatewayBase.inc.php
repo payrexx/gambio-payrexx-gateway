@@ -16,6 +16,7 @@
 
 use Payrexx\PayrexxPaymentGateway\Classes\Config\PayrexxConfig;
 use Payrexx\PayrexxPaymentGateway\Classes\Controller\PayrexxPaymentController;
+use Payrexx\PayrexxPaymentGateway\Classes\Repository\OrderRepository;
 use Payrexx\PayrexxPaymentGateway\Classes\Service\OrderService;
 use Payrexx\Models\Response\Transaction;
 
@@ -273,6 +274,12 @@ class PayrexxPaymentGatewayBase
             $response = $paymentController->createPayrexxGateway($order);
         } catch (\Payrexx\PayrexxException $e) {
             return false;
+        }
+        try {
+            $orderRepository = new OrderRepository();
+            $orderRepository->setGatewayId((int)$orderId, (int)$response->getId());
+        } catch (Throwable $e) {
+            // The payment still works, only the cancel link will not change the order.
         }
         try {
             $orderservice = new OrderService();
