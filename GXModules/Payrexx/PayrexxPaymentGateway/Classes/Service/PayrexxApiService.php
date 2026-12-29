@@ -23,6 +23,7 @@ use Payrexx\Models\Request\Transaction;
 use Payrexx\Models\Response\Gateway;
 use Payrexx\Models\Response\Transaction as TransactionResponse;
 use Payrexx\PayrexxException;
+use Payrexx\PayrexxPaymentGateway\Classes\Util\LogUtil;
 
 /**
  * Class PayrexxApiService.
@@ -132,6 +133,11 @@ class PayrexxApiService
         try {
             $response = $payrexx->getOne($gateway);
         } catch (PayrexxException $e) {
+            LogUtil::warning(
+                'The payment state could not be loaded, the cancel link does not change the order',
+                $e,
+                ['gatewayId' => $gatewayId]
+            );
             return true;
         }
 
