@@ -79,8 +79,10 @@ class PayrexxPaymentGatewayModuleCenterModuleController extends AbstractModuleCe
             'Payrexx/PayrexxPaymentGateway/Admin/Html/basic_config.html'
         );
 
-        $connectJsUrl = HTTP_CATALOG_SERVER . DIR_WS_CATALOG
-                        . '/GXModules/Payrexx/PayrexxPaymentGateway/Admin/ui/assets/connect.js';
+        // The file time makes browsers load the script again after an update
+        $connectJsPath = 'GXModules/Payrexx/PayrexxPaymentGateway/Admin/ui/assets/connect.js';
+        $connectJsUrl = HTTP_CATALOG_SERVER . DIR_WS_CATALOG . '/' . $connectJsPath
+                        . '?v=' . filemtime(DIR_FS_CATALOG . $connectJsPath);
 
         $data = MainFactory::create(
             'KeyValueCollection',

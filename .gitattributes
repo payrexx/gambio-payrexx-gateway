@@ -1,0 +1,3 @@
+# Not part of the release archive, its content is copied into the shop
+/tests export-ignore
+/.gitattributes export-ignore

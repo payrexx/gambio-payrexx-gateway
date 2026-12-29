@@ -16,7 +16,9 @@
 namespace Payrexx\PayrexxPaymentGateway\Classes\Repository;
 
 use Exception;
+use IdType;
 use StaticGXCoreLoader;
+use StringType;
 
 /**
  * Class OrderRepository.
@@ -29,6 +31,39 @@ use StaticGXCoreLoader;
  */
 class OrderRepository
 {
+    const GATEWAY_ID_KEY = 'payrexxGatewayId';
+
+    /**
+     * Store the Payrexx gateway id on the order
+     *
+     * @param int $orderId   order id
+     * @param int $gatewayId gateway id
+     *
+     * @return void
+     */
+    public function setGatewayId(int $orderId, int $gatewayId): void
+    {
+        $order = StaticGXCoreLoader::getService('OrderRead')->getOrderById(new IdType($orderId));
+        $order->setAddonValue(new StringType(self::GATEWAY_ID_KEY), new StringType((string)$gatewayId));
+        StaticGXCoreLoader::getService('AddonValue')->storeAddonValues($order);
+    }
+
+    /**
+     * Get the Payrexx gateway id of the order
+     *
+     * @param int $orderId order id
+     *
+     * @return int 0 if the order has none
+     */
+    public function getGatewayId(int $orderId): int
+    {
+        $order = StaticGXCoreLoader::getService('OrderRead')->getOrderById(new IdType($orderId));
+        $addonValues = $order->getAddonValues();
+        return $addonValues->keyExists(self::GATEWAY_ID_KEY)
+            ? (int)$addonValues->getValue(self::GATEWAY_ID_KEY)
+            : 0;
+    }
+
     /**
      * Get transition status by order id
      *
