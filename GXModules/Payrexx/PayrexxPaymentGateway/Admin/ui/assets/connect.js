@@ -1,5 +1,8 @@
 const connectButton = document.getElementById('connect-platform-button');
 let connectingStarted = false;
+// Login window opened by the connect button and the origin it was opened on
+let connectWindow = null;
+let connectOrigin = null;
 
 connectButton.addEventListener('click', (e) => {
     e.preventDefault();
@@ -8,6 +11,8 @@ connectButton.addEventListener('click', (e) => {
     const platformUrl = platformElement.value;
 
     let popupWindow = createPopupWindow(platformUrl);
+    connectWindow = popupWindow;
+    connectOrigin = new URL(getLoginUrl(platformUrl)).origin;
     connectButton.disabled = true;
 
 
@@ -26,6 +31,11 @@ connectButton.addEventListener('click', (e) => {
 });
 
 window.addEventListener('message', (event) => {
+    // Only the login window opened above may send the credentials
+    if (!connectWindow || event.source !== connectWindow || event.origin !== connectOrigin) {
+        return;
+    }
+
     if (!event.data || !event.data.instance) {
         return;
     }
@@ -41,6 +51,8 @@ window.addEventListener('message', (event) => {
     document.getElementById('api_key').value = apiKey;
     document.getElementById('payrexx-settings-form').submit();
 })
+
+const getLoginUrl = (platformUrl) => `https://login.${platformUrl}?action=connect&plugin_id=30`;
 
 const createPopupWindow = (platformUrl) => {
     const popupWidth = 900;
@@ -66,8 +78,7 @@ const createPopupWindow = (platformUrl) => {
     const top = dualScreenTop + (height - popupHeight) / 2;
 
     const params = `width=${popupWidth},height=${popupHeight},top=${top},left=${left},resizable=no,scrollbars=yes`
-    const url = `https://login.${platformUrl}?action=connect&plugin_id=30`;
-    return window.open(url, 'Connect Payrexx', params);
+    return window.open(getLoginUrl(platformUrl), 'Connect Payrexx', params);
 }
 
 const createMessageElement = (message, type = 'success') => {
